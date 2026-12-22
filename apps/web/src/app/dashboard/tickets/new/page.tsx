@@ -53,17 +53,26 @@ function StaffNewTicket({ boardsOn, mayRaise, mayManageBoards, onAsClient }: {
   const { data: boards, isLoading, isError } = useQuery({
     queryKey: ['boards', false], queryFn: () => api.boards(false), enabled: usable, retry: false,
   });
+  // Wider than the client's form: the boards sit side by side as cards, each saying what it holds,
+  // instead of a narrow list in the middle of an empty page (design review, 22 Dec).
   return (
-    <div className="mx-auto max-w-xl space-y-5">
+    <div className="mx-auto max-w-4xl space-y-5">
       <Link href="/dashboard/tickets" className="inline-flex items-center gap-1.5 text-sm text-[var(--muted)] hover:text-[var(--fg)]">
         <ArrowLeft size={15} /> Back to tickets
       </Link>
-      <div>
-        <h1 className="text-xl font-semibold">New ticket</h1>
-        <p className="text-sm text-[var(--muted)]">Your team&rsquo;s own work is raised on an internal board. Choose the board this ticket belongs to.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">New ticket</h1>
+          <p className="text-sm text-[var(--muted)]">Your team&rsquo;s own work is raised on an internal board. Choose the board this ticket belongs to.</p>
+        </div>
+        {usable && mayManageBoards && boards && boards.length > 0 && (
+          <Link href="/dashboard/boards" className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">
+            Manage boards <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        )}
       </div>
 
-      <section aria-label="Internal boards" className="rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <section aria-label="Internal boards" className={boards && boards.length > 0 && usable ? '' : 'rounded-xl border border-[var(--border)] bg-[var(--surface)]'}>
         {!boardsOn ? (
           <p className="p-5 text-sm text-[var(--muted)]">Internal boards are switched off on this installation, so there is nowhere here to raise the team&rsquo;s own work.</p>
         ) : !mayRaise ? (
@@ -80,19 +89,21 @@ function StaffNewTicket({ boardsOn, mayRaise, mayManageBoards, onAsClient }: {
               : <p className="text-[var(--muted)]">Ask an administrator to create one.</p>}
           </div>
         ) : (
-          <ul className="divide-y divide-[var(--border)]">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {boards.map((b) => (
-              <li key={b.id}>
+              <li key={b.id} className="flex">
                 <Link href={`/dashboard/boards/${b.id}?new=1`}
-                  className="flex items-center gap-3 px-5 py-3.5 hover:bg-[var(--bg)]">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand dark:bg-brand/15"><ClipboardList size={17} aria-hidden="true" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{b.name}</span>
-                    <span className="block text-xs text-[var(--muted)]">
-                      Tickets numbered {b.key}-… · {b.openTickets} open{b.description ? ` · ${b.description}` : ''}
+                  className="group flex w-full flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 hover:border-brand/60 hover:bg-[var(--bg)]">
+                  <span className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand dark:bg-brand/15"><ClipboardList size={18} aria-hidden="true" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{b.name}</span>
+                      <span className="block text-xs text-[var(--muted)]">Tickets numbered {b.key}-…</span>
                     </span>
+                    <span className="shrink-0 rounded-full bg-[var(--bg)] px-2 py-0.5 text-xs tabular-nums text-[var(--muted)]">{b.openTickets} open</span>
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-brand">Raise here <ArrowRight size={13} aria-hidden="true" /></span>
+                  {b.description && <span className="line-clamp-2 text-sm text-[var(--muted)]">{b.description}</span>}
+                  <span className="mt-auto inline-flex items-center gap-1 text-sm font-medium text-brand">Raise a ticket here <ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span>
                 </Link>
               </li>
             ))}

@@ -46,6 +46,14 @@ test('on a phone the ticket list is cards, not a table to drag sideways', async 
   await expect(card).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page scrolls sideways').toBe(true);
 
+  // The filters are an even grid, two to a row, each box the same width.
+  const boxes = await page.locator('main select').evaluateAll((els) => els.map((e) => {
+    const r = e.getBoundingClientRect(); return { left: Math.round(r.left), width: Math.round(r.width) };
+  }));
+  expect(boxes.length).toBeGreaterThan(3);
+  expect(new Set(boxes.map((b) => b.width)).size, 'the filter boxes are different widths').toBe(1);
+  expect(new Set(boxes.map((b) => b.left)).size, 'the filters are not two to a row').toBe(2);
+
   await card.getByRole('link', { name: title }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
@@ -87,4 +95,30 @@ test('dark mode is on before the page is first painted', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('desk-theme', 'light'));
   await page.goto('/dashboard');
   expect(await page.evaluate(() => (window as unknown as { darkAtFirstPaint?: boolean }).darkAtFirstPaint)).toBe(false);
+});
+
+test('a message names its author once, and an empty files box is one line', async ({ page }) => {
+  const title = await boardWithTicket(page);
+  await page.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  const ticketId = page.url().split('/').pop()!.split('?')[0];
+  const note = `Reseated the uplink cable ${Date.now()}`;
+  const added = await page.request.post(`/api/bff/api/tickets/${ticketId}/comments`, { data: { body: note, isPublic: true } });
+  expect(added.ok()).toBe(true);
+  await page.reload();
+
+  // The author's name is in the card's header and nowhere else in that message.
+  const message = page.locator('div.flex.gap-3').filter({ hasText: note }).last();
+  await expect(message).toBeVisible();
+  const author = (await message.locator('span.font-semibold').first().innerText()).trim();
+  expect(author.length).toBeGreaterThan(0);
+  const said = await message.evaluate((m, name) => [...m.querySelectorAll('*')]
+    .filter((e) => e.children.length === 0 && e.textContent?.trim() === name).length, author);
+  expect(said, 'the author is named more than once on one message').toBe(1);
+
+  // No loose files: a heading, a line and a button, not a large drop box.
+  const files = page.getByRole('heading', { name: /Other files/ }).locator('xpath=../..');
+  await expect(files.getByRole('button', { name: 'Attach a file' })).toBeVisible();
+  const height = await files.evaluate((e) => e.getBoundingClientRect().height);
+  expect(height, 'the empty files box is still a large block').toBeLessThan(120);
 });

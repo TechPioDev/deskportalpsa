@@ -909,7 +909,7 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                     open={!['RESOLVED', 'CLOSED'].includes(ticket.portalStatus.toUpperCase())} />
                 )}
                 {!isFromPsa && ticket.slaDueAt && (
-                  <SlaMeta label="Resolution" due={ticket.slaDueAt} met={ticket.resolvedAt} pausedAt={ticket.slaPausedAt}
+                  <SlaMeta label="Resolve by" due={ticket.slaDueAt} met={ticket.resolvedAt} pausedAt={ticket.slaPausedAt}
                     open={!['RESOLVED', 'CLOSED'].includes(ticket.portalStatus.toUpperCase())} />
                 )}
                 {/* A PSA ticket's due date is the PSA's own; shown so that extending it has something to extend. */}
@@ -1312,18 +1312,15 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                   const nextSameSide = visibleConvo[i + 1] !== undefined && visibleConvo[i + 1].authoredByClient === n.authoredByClient;
                   return (
                   <div key={n.id} className={`flex gap-3 ${incoming ? '' : 'flex-row-reverse'}`}>
-                    {/* Identity column: who spoke, stated once beside the bubble — avatar, name,
-                        side — with a timeline rail linking consecutive messages from this side. */}
-                    <div className="relative flex w-11 shrink-0 flex-col items-center gap-1 pt-1 xl:w-24">
+                    {/* Identity column: the avatar alone, with a timeline rail linking consecutive
+                        messages from this side. The card header names the author and the side, so
+                        saying it here too printed every name twice (design review, 22 Dec). */}
+                    <div className="relative flex w-11 shrink-0 flex-col items-center pt-1">
                       {nextSameSide && (
                         <span aria-hidden className={`absolute -bottom-4 top-14 w-px ${incoming ? 'bg-blue-200 dark:bg-blue-900/60' : 'bg-brand/25'}`} />
                       )}
-                      <span className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold ${incoming ? 'bg-blue-600 text-white' : 'bg-brand text-brand-fg'}`}>{initials(n.authorName)}</span>
-                      {/* Below 1280 px the column is the avatar alone: the card header already names
-                          the author and the side, and at 1200 px the labels here left the message
-                          itself about 250 px of width. */}
-                      <span className="hidden max-w-full truncate text-center text-xs font-medium leading-tight xl:block">{n.authorName}</span>
-                      <span className={`hidden rounded px-1.5 py-0.5 text-[10px] font-medium xl:inline ${incoming ? 'bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300' : 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'}`}>{incoming ? 'Client' : 'Technician'}</span>
+                      <span aria-hidden title={n.authorName ?? undefined}
+                        className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold ${incoming ? 'bg-blue-600 text-white' : 'bg-brand text-brand-fg'}`}>{initials(n.authorName)}</span>
                     </div>
                     {/* flex-1 + max-w: every card the same width, edges aligned — content-sized
                         cards gave the thread a ragged, unprofessional left edge. The rotated square
@@ -1393,16 +1390,30 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </div>
 
-            {/* Attachments */}
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[var(--faint)]">
-                Other files <span className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-xs text-[var(--muted)]">{looseFiles.length}</span>
-              </h2>
-              <p className="-mt-2 mb-3 text-xs text-[var(--muted)]">
-                Files not posted with a reply. Anything attached to a message is shown with it above.
-              </p>
+            {/* Attachments. With nothing here yet it is one line and a button, not a large
+                drop box on every ticket; the whole card still takes a dropped file. */}
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) upload(f); }}
+              className={`rounded-xl border bg-[var(--surface)] transition-colors ${looseFiles.length > 0 ? 'p-5' : 'px-5 py-3.5'} ${dragOver ? 'border-dashed border-brand bg-brand/5' : 'border-[var(--border)]'}`}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[var(--faint)]">
+                  Other files <span className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-xs text-[var(--muted)]">{looseFiles.length}</span>
+                </h2>
+                <span className="min-w-0 flex-1 text-xs text-[var(--muted)]">
+                  {looseFiles.length > 0
+                    ? 'Files not posted with a reply. Anything attached to a message is shown with it above.'
+                    : 'None. Files attached to a message are shown with it above.'}
+                </span>
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-medium hover:bg-[var(--bg)] disabled:opacity-50">
+                  <Paperclip size={14} aria-hidden />
+                  {uploading ? 'Uploading…' : 'Attach a file'}
+                </button>
+              </div>
               {looseFiles.length > 0 && (
-                <ul className="mb-3 space-y-2">
+                <ul className="mt-3 space-y-2">
                   {looseFiles.map((a) => {
                     const clean = String(a.scanStatus) === '1' || String(a.scanStatus) === 'Clean';
                     const sourceLabel = providerLabel(Number(ticket.provider));
@@ -1442,17 +1453,9 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                   })}
                 </ul>
               )}
-              <div
-                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) upload(f); }}
-                onClick={() => fileRef.current?.click()}
-                className={`flex cursor-pointer flex-col items-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors ${dragOver ? 'border-brand bg-brand/5' : 'border-[var(--border)] hover:bg-[var(--bg)]'}`}>
-                <Paperclip size={20} className="mb-2 text-[var(--faint)]" />
-                <span className="text-sm font-medium">{uploading ? 'Uploading…' : 'Attach a file'}</span>
-                <span className="text-xs text-[var(--muted)]">or drag and drop files here</span>
-              </div>
-              <p className="mt-2 text-xs text-[var(--faint)]">Files are scanned for malware; executables are blocked. Max 25 MB per file.</p>
+              <p className="mt-2 text-xs text-[var(--faint)]">
+                {dragOver ? 'Drop to attach.' : 'Or drop a file here. Files are scanned for malware; executables are blocked. Max 25 MB per file.'}
+              </p>
             </div>
 
             <input ref={fileRef} type="file" multiple className="hidden" disabled={uploading}
@@ -1837,7 +1840,8 @@ function SlaMeta({ label, due, met, open, pausedAt }: {
     text = `Overdue — ${when(due)}`;
     tone = 'text-red-600 dark:text-red-400';
   } else {
-    text = `By ${when(due)}`;
+    // "Resolve by" already says "by": the date alone, not "Resolve by / By 23 Dec".
+    text = /\bby$/i.test(label) ? when(due) : `By ${when(due)}`;
   }
   return (
     <div className="lg:py-2">
