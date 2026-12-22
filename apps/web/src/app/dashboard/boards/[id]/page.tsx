@@ -231,7 +231,7 @@ function TicketTable({ title, rows, muted, actions }: { title: string; rows: Tic
               const reply = replyLabel(t);
               return (
                 <tr key={t.id} className="border-b border-[var(--border)] last:border-0">
-                  <td className="px-5 py-3 font-mono text-xs text-[var(--muted)]">{t.number ?? '—'}</td>
+                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-[var(--muted)]">{t.number ?? '—'}</td>
                   <td className="px-2 py-3 text-xs text-[var(--muted)]">{ago(t.lastActivityAt ?? t.createdAt)}</td>
                   <td className="px-2 py-3">
                     <Link href={`/dashboard/tickets/${t.id}`} className="font-medium hover:underline">{t.title}</Link>

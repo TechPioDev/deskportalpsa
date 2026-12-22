@@ -21,6 +21,18 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={sans.variable}>
+      <head>
+        {/* Dark mode decided BEFORE the first paint. The toggle used to apply it after React had
+            started, so every page in dark mode was painted light first and then switched: the
+            whole page flashed, and anything with a colour transition (the menu's first tiles)
+            faded from light to dark over a second or more, looking like blank squares. Same rule
+            as the toggle: the saved choice, else the system setting. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{var t=localStorage.getItem('desk-theme');if(t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}",
+          }}
+        />
+      </head>
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );

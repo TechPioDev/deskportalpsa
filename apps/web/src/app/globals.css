@@ -28,6 +28,18 @@ body {
   color: var(--fg);
 }
 
+/* Brand green (#14532D) is ink on white and almost invisible on the dark surfaces: some 350 places
+   used text-brand with no dark colour, the ticket page's "Set device" link among them. In dark mode
+   they take the soft brand green instead. In the base layer and at the same specificity as a
+   dark: variant, so an element that states its own dark colour (dark:text-...) still wins. */
+@layer base {
+  .dark .text-brand,
+  .dark .hover\:text-brand:hover,
+  .dark .group:hover .group-hover\:text-brand {
+    color: #86efac;
+  }
+}
+
 /* Visible keyboard focus for all interactive elements (WCAG 2.4.7). */
 :focus-visible {
   outline: 2px solid var(--brand-line);
