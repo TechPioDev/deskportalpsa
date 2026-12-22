@@ -28,10 +28,12 @@ function Select({ label, value, onChange, options, labelFor, title }: {
   labelFor?: (v: string) => string; title?: string;
 }) {
   return (
-    <label className="flex items-center gap-1.5 text-xs" title={title}>
+    // On a phone the label sits above a full-width box, two to a row, so every filter is the same
+    // size; from 768 px they run along one line as before.
+    <label className="flex min-w-0 flex-col gap-1 text-xs md:flex-row md:items-center md:gap-1.5" title={title}>
       <span className="text-[var(--muted)]">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-sm outline-none focus:border-brand">
+        className="w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-sm outline-none focus:border-brand md:w-auto">
         <option value={ALL}>All</option>
         {options.map((o) => <option key={o} value={o}>{labelFor ? labelFor(o) : o}</option>)}
       </select>
@@ -228,12 +230,12 @@ function TicketsList() {
       )}
 
       {!isError && (anyTickets || active) && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-          <div className="relative">
+        <div className="grid grid-cols-2 items-end gap-x-3 gap-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 md:flex md:flex-wrap md:items-center md:gap-3">
+          <div className="relative col-span-2">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--faint)]" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by title, number or customer…"
               aria-label="Filter tickets"
-              className="w-56 rounded-lg border border-[var(--border)] bg-[var(--bg)] py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand" />
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand md:w-56" />
           </div>
           <Select label="Status" value={status} onChange={setStatus} options={withCurrent(facets?.statuses, status)} />
           <Select label="Priority" value={priority} onChange={setPriority} options={withCurrent(facets?.priorities, priority)} />
@@ -247,18 +249,18 @@ function TicketsList() {
               labelFor={(k) => techNames.get(k) ?? 'Selected technician'}
               title="Tickets this person holds, or logged time on" />
           )}
-          <span className="ml-auto text-xs text-[var(--muted)]" aria-live="polite">
+          <span className="col-span-2 text-xs text-[var(--muted)] md:ml-auto" aria-live="polite">
             {total === 0 ? 'No tickets' : `${first}–${last} of ${total} ticket${total === 1 ? '' : 's'}`}
             {data && data.hoursWorked > 0 && <span> · {fmtHours(data.hoursWorked)} worked, {fmtHours(data.hoursBillable)} billable</span>}
           </span>
           {reviewPending && (
             <button type="button" onClick={() => setReviewPending(false)} aria-label="Stop showing only work awaiting review"
-              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-200 dark:bg-amber-950/50 dark:text-amber-200">
+              className="inline-flex justify-self-start items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-200 dark:bg-amber-950/50 dark:text-amber-200">
               Awaiting review <X size={12} />
             </button>
           )}
           {active && (
-            <button onClick={clear} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--fg)]">
+            <button onClick={clear} className="inline-flex justify-self-start items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--fg)]">
               <X size={13} /> Clear
             </button>
           )}
