@@ -109,12 +109,19 @@ public static class DependencyInjection
                     .AddHttpMessageHandler(sp => sp.GetRequiredService<EgressGuard>());
         }
 
-        // Assistant. The HttpClient is named and its base address fixed here, so the service can
-        // never be pointed at some other host by configuration.
-        services.AddHttpClient<Desk.Application.Assistant.IAssistantModel, Desk.Infrastructure.Assistant.GeminiModel>(c =>
+        // Assistant: one model per provider, the tenant's settings choose. Each HttpClient is named
+        // and its address fixed in code, so neither can be pointed at some other host by
+        // configuration. The names keep the two clients' settings apart.
+        services.AddHttpClient<Desk.Application.Assistant.IAssistantModel, Desk.Infrastructure.Assistant.GeminiModel>("assistant-gemini", c =>
         {
             c.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
             c.Timeout = TimeSpan.FromSeconds(45);
+        });
+        // Claude thinks before it answers, so it is given longer.
+        services.AddHttpClient<Desk.Application.Assistant.IAssistantModel, Desk.Infrastructure.Assistant.ClaudeModel>("assistant-claude", c =>
+        {
+            c.BaseAddress = new Uri(Desk.Infrastructure.Assistant.ClaudeModel.ApiBase);
+            c.Timeout = TimeSpan.FromSeconds(90);
         });
         services.AddScoped<Desk.Application.Assistant.IAssistantService, Desk.Infrastructure.Assistant.AssistantService>();
 

@@ -23,8 +23,11 @@ public enum AssistantAction
 /// </summary>
 public sealed record AssistantAnswer(string Text, bool IsDraft);
 
-/// <summary>Whether the assistant is available, and why not when it is not.</summary>
-public sealed record AssistantAvailability(bool Enabled, string? Reason);
+/// <summary>
+/// Whether the assistant is available, and why not when it is not. <see cref="Provider"/> names the
+/// product answering ("Gemini" or "Claude"), so the rail says whose model it is.
+/// </summary>
+public sealed record AssistantAvailability(bool Enabled, string? Reason, string? Provider = null);
 
 public interface IAssistantService
 {
@@ -39,8 +42,11 @@ public interface IAssistantService
     Task<AssistantAnswer> AskAsync(Guid ticketId, AssistantAction action, string? draft, string? question = null, CancellationToken ct = default);
 }
 
-/// <summary>The model call itself, kept behind an interface so the provider can change.</summary>
+/// <summary>The model call itself, one implementation per provider, chosen by the tenant's settings.</summary>
 public interface IAssistantModel
 {
+    /// <summary>Which provider this is: a value of <c>AssistantProviders</c>.</summary>
+    string Provider { get; }
+
     Task<string> CompleteAsync(string apiKey, string model, string systemPrompt, string userPrompt, CancellationToken ct = default);
 }

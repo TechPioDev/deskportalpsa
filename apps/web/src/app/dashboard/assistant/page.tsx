@@ -3,11 +3,37 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, type AssistantProvider } from '@/lib/api';
+
+/** What changes with the provider: who receives the ticket text, where the key comes from, the model. */
+const PROVIDERS: Record<AssistantProvider, {
+  product: string; company: string; api: string; keyHelp: string; placeholder: string; model: string; modelHelp: string;
+}> = {
+  gemini: {
+    product: 'Gemini', company: 'Google', api: 'the Gemini API',
+    keyHelp: 'Create one at Google AI Studio.',
+    placeholder: 'Paste your Gemini API key',
+    model: 'gemini-2.0-flash',
+    modelHelp: 'gemini-2.0-flash is fast and inexpensive. Change it without a deploy if you move models.',
+  },
+  claude: {
+    product: 'Claude', company: 'Anthropic', api: 'the Claude API',
+    keyHelp: 'Create one in the Claude Console (platform.claude.com), under API keys.',
+    placeholder: 'Paste your Anthropic API key',
+    model: 'claude-opus-5-5',
+    modelHelp: 'claude-opus-5-5 is Anthropic\'s Opus model: careful, thorough answers. Any Claude model name works here.',
+  },
+};
+
+/** The saved provider; an older API sends none, and every tenant was on Gemini then. */
+const asProvider = (v?: string): AssistantProvider => (v === 'claude' ? 'claude' : 'gemini');
+
+/** Whether a model name belongs to a provider, so switching never carries the other one's model over. */
+const fits = (provider: AssistantProvider, model: string) => provider === 'claude' ? model.startsWith('claude-') : !model.startsWith('claude-');
 
 /**
  * Assistant settings. Off until an administrator turns it on, because using it sends ticket text to
- * Google — a decision an MSP holding other companies' data has to make deliberately, not inherit.
+ * Google or Anthropic, a decision an MSP holding other companies' data has to make deliberately.
  */
 export default function AssistantSettingsPage() {
   const qc = useQueryClient();
@@ -15,6 +41,7 @@ export default function AssistantSettingsPage() {
 
   const [enabled, setEnabled] = useState(false);
   const [includeInternal, setIncludeInternal] = useState(false);
+  const [provider, setProvider] = useState<AssistantProvider>('gemini');
   const [model, setModel] = useState('gemini-2.0-flash');
   const [apiKey, setApiKey] = useState('');
 
@@ -22,13 +49,27 @@ export default function AssistantSettingsPage() {
     if (!data) return;
     setEnabled(data.isEnabled);
     setIncludeInternal(data.includeInternalNotes);
+    setProvider(asProvider(data.provider));
     setModel(data.model);
   }, [data]);
+
+  const p = PROVIDERS[provider];
+  // Each provider keeps its own key; an older API reports only the current one.
+  const keyStored = provider === 'claude'
+    ? (data?.hasClaudeKey ?? (asProvider(data?.provider) === 'claude' && data?.hasKey))
+    : (data?.hasGeminiKey ?? (asProvider(data?.provider) === 'gemini' && data?.hasKey));
+
+  function choose(next: AssistantProvider) {
+    setProvider(next);
+    setApiKey('');
+    if (!fits(next, model)) setModel(data && next === asProvider(data.provider) ? data.model : PROVIDERS[next].model);
+  }
 
   const save = useMutation({
     mutationFn: () => api.saveAssistantSettings({
       isEnabled: enabled,
       includeInternalNotes: includeInternal,
+      provider,
       model,
       // Blank means "keep the stored key" — the form is never given the existing value back.
       apiKey: apiKey.trim() || undefined,
@@ -65,10 +106,10 @@ export default function AssistantSettingsPage() {
       <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
         <ShieldAlert size={17} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
         <div className="text-sm text-amber-900 dark:text-amber-200">
-          <p className="font-medium">Ticket text is sent to Google.</p>
+          <p className="font-medium">Ticket text is sent to {p.company}.</p>
           <p className="mt-1 text-[13px] leading-relaxed">
             When a technician uses the assistant, that ticket&apos;s title, description and public
-            conversation are sent to the Gemini API under your own key. You hold your clients&apos;
+            conversation are sent to {p.api} under your own key. You hold your clients&apos;
             data — confirm your agreements permit this before switching it on.
           </p>
         </div>
@@ -83,20 +124,43 @@ export default function AssistantSettingsPage() {
           </span>
         </label>
 
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-medium">Which assistant</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(Object.keys(PROVIDERS) as AssistantProvider[]).map((id) => (
+              <label key={id}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
+                  provider === id ? 'border-brand bg-brand-tint/40 dark:border-brand-soft dark:bg-brand/20' : 'border-[var(--border)] hover:bg-[var(--bg)]'
+                }`}>
+                <input type="radio" name="provider" value={id} checked={provider === id} onChange={() => choose(id)} className="mt-0.5" />
+                <span>
+                  <span className="block font-medium">{PROVIDERS[id].company} {PROVIDERS[id].product}</span>
+                  <span className="block text-xs text-[var(--muted)]">
+                    {(id === 'claude' ? data?.hasClaudeKey : data?.hasGeminiKey) ? 'Key stored' : 'No key yet'}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <span className="mt-1 block text-xs text-[var(--muted)]">
+            Each keeps its own key, so you can switch back and forth without typing one again.
+          </span>
+        </fieldset>
+
         <label className="block">
           <span className="mb-1 block text-xs font-medium">
-            Google API key {data?.hasKey && <span className="font-normal text-green-600 dark:text-green-400">· a key is stored</span>}
+            {p.company} API key {keyStored && <span className="font-normal text-green-600 dark:text-green-400">· a key is stored</span>}
           </span>
           <input
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder={data?.hasKey ? 'Stored — type a new key only to replace it' : 'Paste your Gemini API key'}
+            placeholder={keyStored ? 'Stored — type a new key only to replace it' : p.placeholder}
             autoComplete="off"
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:border-brand"
           />
           <span className="mt-1 block text-xs text-[var(--muted)]">
-            Create one at Google AI Studio. Stored encrypted, like your PSA credentials, and never shown again.
+            {p.keyHelp} Stored encrypted, like your PSA credentials, and never shown again.
           </span>
         </label>
 
@@ -108,7 +172,7 @@ export default function AssistantSettingsPage() {
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:border-brand"
           />
           <span className="mt-1 block text-xs text-[var(--muted)]">
-            gemini-2.0-flash is fast and inexpensive. Change it without a deploy if you move models.
+            {p.modelHelp}
           </span>
         </label>
 

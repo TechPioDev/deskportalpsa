@@ -106,7 +106,7 @@ export function AssistantRail({ ticketId, draft, onUseDraft, canConfigure = fals
         <Sparkles size={15} className="text-indigo-600 dark:text-indigo-300" />
         <h2 className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">Assistant</h2>
         <span className="ml-auto rounded-full border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600 dark:border-indigo-900/60 dark:text-indigo-300">
-          Gemini
+          {availability.provider ?? 'Gemini'}
         </span>
       </div>
 

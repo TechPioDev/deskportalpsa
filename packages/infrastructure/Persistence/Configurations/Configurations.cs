@@ -891,7 +891,11 @@ public sealed class AssistantSettingsConfig : IEntityTypeConfiguration<Desk.Doma
         b.ToTable("assistant_settings");
         b.HasKey(x => x.Id);
         b.Property(x => x.CredentialSecretRef).HasMaxLength(200);
+        b.Property(x => x.ClaudeCredentialSecretRef).HasMaxLength(200);
+        // Existing rows were all Gemini: the column default keeps them exactly as they were.
+        b.Property(x => x.Provider).HasMaxLength(20).IsRequired().HasDefaultValue(Desk.Domain.Assistant.AssistantProviders.Gemini);
         b.Property(x => x.Model).HasMaxLength(100).IsRequired();
+        b.Ignore(x => x.ActiveCredentialSecretRef);
         // One row per tenant: the settings ARE the organization's, not a list to choose from.
         b.HasIndex(x => x.MspOrganizationId).IsUnique();
     }
