@@ -643,6 +643,21 @@ function teamPlanQs(q: TeamPlanQuery): string {
   return qs.toString();
 }
 
+/** The two assistant providers a tenant can choose between. */
+export type AssistantProvider = 'gemini' | 'claude';
+
+const AssistantSettingsSchema = z.object({
+  isEnabled: z.boolean(),
+  // An older API sends no provider: every tenant was on Gemini then.
+  provider: z.string().optional(),
+  model: z.string(),
+  includeInternalNotes: z.boolean(),
+  /** A key is held for the provider currently chosen. */
+  hasKey: z.boolean(),
+  hasGeminiKey: z.boolean().optional(),
+  hasClaudeKey: z.boolean().optional(),
+});
+
 export const api = {
   listTickets: () => request('/api/tickets', z.array(TicketListItemSchema)) as Promise<TicketListItem[]>,
   /** The tickets on one of the team's own boards. */
@@ -837,18 +852,18 @@ export const api = {
     request(`/api/tickets/${ticketId}/attachments/${attachmentId}/download`, z.object({ url: z.string() })),
   // Assistant. Availability is asked first so the rail can explain itself rather than fail on click.
   assistantAvailability: () =>
-    request('/api/assistant/availability', z.object({ enabled: z.boolean(), reason: z.string().nullable() })),
+    request('/api/assistant/availability', z.object({
+      enabled: z.boolean(), reason: z.string().nullable(),
+      // Whose model answers: "Gemini" or "Claude". Missing from an older API, so optional.
+      provider: z.string().nullable().optional(),
+    })),
   assistantAsk: (ticketId: string, action: string, draft?: string, question?: string) =>
     request(`/api/assistant/tickets/${ticketId}`, z.object({ text: z.string(), isDraft: z.boolean() }),
       { method: 'POST', body: JSON.stringify({ action, draft, question }) }),
-  assistantSettings: () =>
-    request('/api/assistant/settings', z.object({
-      isEnabled: z.boolean(), model: z.string(), includeInternalNotes: z.boolean(), hasKey: z.boolean(),
-    })),
-  saveAssistantSettings: (body: { isEnabled: boolean; includeInternalNotes: boolean; model?: string; apiKey?: string }) =>
-    request('/api/assistant/settings', z.object({
-      isEnabled: z.boolean(), model: z.string(), includeInternalNotes: z.boolean(), hasKey: z.boolean(),
-    }), { method: 'PUT', body: JSON.stringify(body) }),
+  assistantSettings: () => request('/api/assistant/settings', AssistantSettingsSchema),
+  saveAssistantSettings: (body: {
+    isEnabled: boolean; includeInternalNotes: boolean; model?: string; apiKey?: string; provider?: AssistantProvider;
+  }) => request('/api/assistant/settings', AssistantSettingsSchema, { method: 'PUT', body: JSON.stringify(body) }),
 
   notifications: () => request('/api/notifications', z.array(NotificationSchema)) as Promise<Notification[]>,
   notificationHistory: () =>

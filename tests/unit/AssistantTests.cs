@@ -20,13 +20,15 @@ public class AssistantTests
 {
     private static readonly Guid Org = Guid.NewGuid();
 
-    private sealed class RecordingModel : IAssistantModel
+    private sealed class RecordingModel(string provider = AssistantProviders.Gemini) : IAssistantModel
     {
+        public string Provider => provider;
+        public string? Model { get; private set; }
         public string? Prompt { get; private set; }
         public string? Key { get; private set; }
         public Task<string> CompleteAsync(string apiKey, string model, string systemPrompt, string userPrompt, CancellationToken ct = default)
         {
-            Key = apiKey; Prompt = userPrompt;
+            Key = apiKey; Model = model; Prompt = userPrompt;
             return Task.FromResult("answer");
         }
     }
@@ -81,7 +83,7 @@ public class AssistantTests
         await h.Db.SaveChangesAsync();
 
         var model = new RecordingModel();
-        return (new AssistantService(h.Db, secrets, model, h.Tenant, new TestCurrentUser(Org, userId: Guid.NewGuid()), scope ?? new NoopTicketScopeQuery()), model, h, ticket.Id);
+        return (new AssistantService(h.Db, secrets, [model], h.Tenant, new TestCurrentUser(Org, userId: Guid.NewGuid()), scope ?? new NoopTicketScopeQuery()), model, h, ticket.Id);
     }
 
     /// <summary>Stands in for a technician's scope: every ticket except the ones titled as someone else's.</summary>
@@ -219,5 +221,39 @@ public class AssistantTests
         avail.Reason.Should().Contain("API key");
         await Assert.ThrowsAsync<ValidationFailedException>(() => noKey.AskAsync(noKeyId, AssistantAction.Summarise, null));
         noKeyModel.Prompt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Claude_answers_with_its_own_key_and_the_google_key_never_reaches_it()
+    {
+        var (_, gemini, h, ticketId) = await BuildAsync();
+        var secrets = new FakeSecrets();
+        var settings = h.Db.AssistantSettings.Single();
+        settings.CredentialSecretRef = await secrets.WriteAsync("assistant", new Dictionary<string, string> { ["ApiKey"] = "GOOGLE-KEY" });
+        settings.Provider = AssistantProviders.Claude;
+        settings.Model = "claude-opus-5-5";
+        await h.Db.SaveChangesAsync();
+
+        var claude = new RecordingModel(AssistantProviders.Claude);
+        var svc = new AssistantService(h.Db, secrets, [gemini, claude], h.Tenant, new TestCurrentUser(Org, userId: Guid.NewGuid()), new NoopTicketScopeQuery());
+
+        // Claude chosen but only a Google key held: nothing is sent, and the message names Anthropic.
+        var avail = await svc.AvailabilityAsync();
+        avail.Enabled.Should().BeFalse();
+        avail.Reason.Should().Be("No Anthropic API key has been saved yet.");
+        avail.Provider.Should().Be("Claude");
+        await Assert.ThrowsAsync<ValidationFailedException>(() => svc.AskAsync(ticketId, AssistantAction.Summarise, null));
+        claude.Prompt.Should().BeNull();
+        gemini.Prompt.Should().BeNull("a tenant that chose Claude must never have its tickets sent to Google");
+
+        settings.ClaudeCredentialSecretRef = await secrets.WriteAsync("assistant/claude", new Dictionary<string, string> { ["ApiKey"] = "ANTHROPIC-KEY" });
+        await h.Db.SaveChangesAsync();
+
+        (await svc.AvailabilityAsync()).Should().Be(new AssistantAvailability(true, null, "Claude"));
+        await svc.AskAsync(ticketId, AssistantAction.Summarise, null);
+        claude.Key.Should().Be("ANTHROPIC-KEY");
+        claude.Model.Should().Be("claude-opus-5-5");
+        claude.Prompt.Should().Contain("PUBLIC-CUSTOMER-TEXT");
+        gemini.Prompt.Should().BeNull();
     }
 }

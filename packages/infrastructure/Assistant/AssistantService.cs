@@ -20,7 +20,7 @@ namespace Desk.Infrastructure.Assistant;
 public sealed class AssistantService(
     DeskDbContext db,
     ISecretStore secrets,
-    IAssistantModel model,
+    IEnumerable<IAssistantModel> models,
     ITenantContext tenant,
     ICurrentUser user,
     Desk.Application.Tickets.ITicketScopeQuery scopeQuery) : IAssistantService
@@ -32,9 +32,9 @@ public sealed class AssistantService(
         var s = await SettingsAsync(ct);
         if (s is null || !s.IsEnabled)
             return new AssistantAvailability(false, "The assistant is switched off for this organization.");
-        return string.IsNullOrEmpty(s.CredentialSecretRef)
-            ? new AssistantAvailability(false, "No Google API key has been saved yet.")
-            : new AssistantAvailability(true, null);
+        return string.IsNullOrEmpty(s.ActiveCredentialSecretRef)
+            ? new AssistantAvailability(false, NoKey(s.Provider), AssistantProviders.Product(s.Provider))
+            : new AssistantAvailability(true, null, AssistantProviders.Product(s.Provider));
     }
 
     public async Task<AssistantAnswer> AskAsync(Guid ticketId, AssistantAction action, string? draft, string? question = null, CancellationToken ct = default)
@@ -42,8 +42,10 @@ public sealed class AssistantService(
         var s = await SettingsAsync(ct)
             ?? throw new ValidationFailedException("The assistant is switched off for this organization.");
         if (!s.IsEnabled) throw new ValidationFailedException("The assistant is switched off for this organization.");
-        if (string.IsNullOrEmpty(s.CredentialSecretRef))
-            throw new ValidationFailedException("No Google API key has been saved yet.");
+        if (string.IsNullOrEmpty(s.ActiveCredentialSecretRef))
+            throw new ValidationFailedException(NoKey(s.Provider));
+        var model = models.FirstOrDefault(m => m.Provider == s.Provider)
+            ?? throw new ValidationFailedException("The chosen assistant provider is not available. Pick another in Assistant settings.");
 
         if (action == AssistantAction.ImproveDraft && string.IsNullOrWhiteSpace(draft))
             throw new ValidationFailedException("Write something first — this improves the reply you have already started.");
@@ -55,7 +57,7 @@ public sealed class AssistantService(
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct)
             ?? throw new NotFoundException("Ticket");
 
-        var key = (await secrets.ReadAsync(s.CredentialSecretRef, ct)).GetValueOrDefault(KeyName)
+        var key = (await secrets.ReadAsync(s.ActiveCredentialSecretRef, ct)).GetValueOrDefault(KeyName)
             ?? throw new ValidationFailedException("The saved API key could not be read. Re-enter it in Assistant settings.");
 
         var account = await IntegrationIdentity.LoadAsync(db, ct);
@@ -66,6 +68,8 @@ public sealed class AssistantService(
         var text = await model.CompleteAsync(key, s.Model, SystemPrompt, Prompt(action, context, draft, question), ct);
         return new AssistantAnswer(text, action is AssistantAction.DraftReply or AssistantAction.ImproveDraft);
     }
+
+    private static string NoKey(string provider) => $"No {AssistantProviders.Company(provider)} API key has been saved yet.";
 
     private async Task<AssistantSettings?> SettingsAsync(CancellationToken ct)
         => tenant.OrganizationId is null ? null

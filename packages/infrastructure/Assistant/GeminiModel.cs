@@ -17,6 +17,8 @@ public sealed class GeminiModel(HttpClient http) : IAssistantModel
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    public string Provider => Desk.Domain.Assistant.AssistantProviders.Gemini;
+
     public async Task<string> CompleteAsync(
         string apiKey, string model, string systemPrompt, string userPrompt, CancellationToken ct = default)
     {
