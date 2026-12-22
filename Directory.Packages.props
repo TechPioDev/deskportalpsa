@@ -27,6 +27,17 @@
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
     <PackageVersion Include="SQLitePCLRaw.core" Version="2.1.12" />
     <PackageVersion Include="SQLitePCLRaw.provider.e_sqlite3" Version="2.1.12" />
+    <!--
+      Pinned above the 10.0.0 that MailKit/MimeKit 4.18.0 and PDFsharp-MigraDoc 6.2.4 pull in, which
+      carries two High-severity .NET denial-of-service advisories:
+        System.Security.Cryptography.Pkcs  GHSA-846f-f764-76mx (CVE-2026-84008)  fixed in 10.0.13
+        Microsoft.Bcl.Cryptography         GHSA-jhxf-6qff-p2jg (CVE-2026-128145) fixed in 10.0.16
+      Both are held at 10.0.16, the newest 10.0.x patch, so they stay on one servicing release.
+      Transitive pinning applies this everywhere the packages are reached; MailKit and PDFsharp stay
+      on their tested versions. Drop these once both libraries reference 10.0.16 or later themselves.
+    -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.2" />
     <!-- MediatR / validation -->
     <PackageVersion Include="MediatR" Version="12.4.1" />
