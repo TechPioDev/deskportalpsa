@@ -738,7 +738,7 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                 Windows default 125% scaling reports ~1090 CSS pixels and never reached it, so the
                 assistant dropped below the thread on the machines it is actually used on. The
                 side rails give up width at `lg` so the thread keeps a workable measure. */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)_260px] xl:grid-cols-[320px_minmax(0,1fr)_320px] lg:items-start">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_220px] xl:grid-cols-[280px_minmax(0,1fr)_280px] 2xl:grid-cols-[320px_minmax(0,1fr)_320px] lg:items-start">
             {/* Both rails are given the SAME height — one screen, less the top offset — so the two
                 sides of the ticket line up instead of one ending halfway up the other. Each scrolls
                 inside itself rather than stretching to the thread's height, which on a sixteen
@@ -752,18 +752,19 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg)] text-[var(--muted)]"><Icon size={19} /></span>
+                  {/* Decorative: below 1280 px the column is narrow, and the title needs the room more. */}
+                  <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg)] text-[var(--muted)] xl:flex"><Icon size={19} /></span>
                   <div className="min-w-0">
                     <h1 className="text-base font-semibold leading-snug">{ticket.title}</h1>
                     <p className="whitespace-pre-line text-sm text-[var(--muted)]">{ticket.description ?? 'No description provided.'}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {canUpdate ? (
                   <span className="relative">
                     <select value={pendingStatus ?? ticket.portalStatus} disabled={statusMut.isPending}
                       onChange={(e) => changeStatus(e.target.value)} aria-label="Ticket status"
-                      className={`cursor-pointer appearance-none rounded-md border-0 py-1 pl-2.5 pr-7 text-xs font-semibold outline-none focus:ring-2 focus:ring-brand disabled:opacity-60 ${STATUS_TONE[ticket.portalStatus] ?? STATUS_TONE.NEW}`}>
+                      className={`max-w-full cursor-pointer appearance-none truncate rounded-md border-0 py-1 pl-2.5 pr-7 text-xs font-semibold outline-none focus:ring-2 focus:ring-brand disabled:opacity-60 ${STATUS_TONE[ticket.portalStatus] ?? STATUS_TONE.NEW}`}>
                       {!STATUSES.includes(ticket.portalStatus) && <option value={ticket.portalStatus}>{ticket.portalStatus.replace(/_/g, ' ')}</option>}
                       {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
                     </select>
@@ -1313,13 +1314,16 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                   <div key={n.id} className={`flex gap-3 ${incoming ? '' : 'flex-row-reverse'}`}>
                     {/* Identity column: who spoke, stated once beside the bubble — avatar, name,
                         side — with a timeline rail linking consecutive messages from this side. */}
-                    <div className="relative flex w-24 shrink-0 flex-col items-center gap-1 pt-1">
+                    <div className="relative flex w-11 shrink-0 flex-col items-center gap-1 pt-1 xl:w-24">
                       {nextSameSide && (
                         <span aria-hidden className={`absolute -bottom-4 top-14 w-px ${incoming ? 'bg-blue-200 dark:bg-blue-900/60' : 'bg-brand/25'}`} />
                       )}
                       <span className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold ${incoming ? 'bg-blue-600 text-white' : 'bg-brand text-brand-fg'}`}>{initials(n.authorName)}</span>
-                      <span className="max-w-full truncate text-center text-xs font-medium leading-tight">{n.authorName}</span>
-                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${incoming ? 'bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300' : 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'}`}>{incoming ? 'Client' : 'Technician'}</span>
+                      {/* Below 1280 px the column is the avatar alone: the card header already names
+                          the author and the side, and at 1200 px the labels here left the message
+                          itself about 250 px of width. */}
+                      <span className="hidden max-w-full truncate text-center text-xs font-medium leading-tight xl:block">{n.authorName}</span>
+                      <span className={`hidden rounded px-1.5 py-0.5 text-[10px] font-medium xl:inline ${incoming ? 'bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300' : 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'}`}>{incoming ? 'Client' : 'Technician'}</span>
                     </div>
                     {/* flex-1 + max-w: every card the same width, edges aligned — content-sized
                         cards gave the thread a ragged, unprofessional left edge. The rotated square
@@ -1327,8 +1331,8 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                     {/* 85% on a narrow screen, but never wider than a comfortable measure: prose
                         set 1500px across is a line the eye loses its place on. */}
                     <div className={`relative min-w-0 max-w-[min(85%,78ch)] flex-1 rounded-lg border p-3 before:absolute before:top-5 before:h-3 before:w-3 before:rotate-45 before:border-inherit before:bg-inherit ${incoming ? 'before:-left-[6.5px] before:border-b before:border-l' : 'before:-right-[6.5px] before:border-r before:border-t'} ${tone}`}>
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="flex flex-wrap items-center gap-2 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                        <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                           {/* The name is the loudest thing in the header, so it stays ink: the card
                               and the badge already say which side spoke, and colouring it too made
                               three signals compete for the same fact. */}
@@ -1356,7 +1360,7 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                             </span>
                           )}
                         </span>
-                        <span className="shrink-0 text-xs text-[var(--faint)]">{fmt(n.createdAt, true)}</span>
+                        <span className="ml-auto shrink-0 whitespace-nowrap text-xs text-[var(--faint)]">{fmt(n.createdAt, true)}</span>
                       </div>
                       <NoteBody body={n.body} />
                       {filesByNote.get(n.id)?.length ? (

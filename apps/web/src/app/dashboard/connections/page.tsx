@@ -624,7 +624,7 @@ function ConnectionCard({
               onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.nextElementSibling?.classList.remove('hidden'); }}
             />
           ) : null}
-          <span className={`text-base font-bold tracking-wide text-brand ${c.logoUrl ? 'hidden' : ''}`} aria-hidden="true">
+          <span className={`text-base font-bold tracking-wide text-brand dark:text-brand ${c.logoUrl ? 'hidden' : ''}`} aria-hidden="true">
             {mark}
           </span>
         </span>

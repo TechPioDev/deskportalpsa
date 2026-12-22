@@ -270,7 +270,34 @@ function TicketsList() {
       )}
 
       {!isError && rows.length > 0 && (
-        <div className={`overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] ${isFetching ? 'opacity-70' : ''}`}>
+        <>
+        {/* On a phone the table does not fit: nine columns became a sideways scroll with the title
+            wrapped over four lines. Below 768 px each ticket is one card that says the same things
+            in reading order: title and number, client, status, priority, who has it, when. */}
+        <ul className={`space-y-2 md:hidden ${isFetching ? 'opacity-70' : ''}`} aria-label="Tickets">
+          {rows.map((t) => (
+            <li key={t.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+              <Link href={`/dashboard/tickets/${t.id}`} className="block font-medium leading-snug hover:underline">
+                {t.title}
+              </Link>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
+                {(t.externalTicketId ?? t.number) && <span className="font-mono">{t.externalTicketId ? `#${t.externalTicketId}` : t.number}</span>}
+                {t.customerName && <span>· {t.customerName}</span>}
+                <span>· {new Date(t.raisedAt ?? t.createdAt).toLocaleDateString()}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <StatusBadge status={t.portalStatus} />
+                <PriorityBadge priority={t.portalPriority} />
+                <SourceBadge provider={t.provider} connectionName={t.connectionName} origin={t.origin} />
+                <span className="ml-auto text-xs text-[var(--muted)]">
+                  {t.people?.find((p) => p.holds)?.name ?? t.assignedTeamName ?? 'Unassigned'}
+                  {t.timeWorkedHours > 0 ? ` · ${fmtHours(t.timeWorkedHours)}` : ''}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className={`hidden overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] md:block ${isFetching ? 'opacity-70' : ''}`}>
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-[var(--muted)]">
               <tr className="border-b border-[var(--border)]">
@@ -318,6 +345,7 @@ function TicketsList() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {!isError && total > PAGE_SIZE && (
